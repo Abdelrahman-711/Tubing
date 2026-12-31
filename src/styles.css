@@ -1,0 +1,271 @@
+@import "tailwindcss";
+
+/* ---------- Theme tokens ---------- */
+:root {
+  --glass-alpha: 0.40;
+  --text: #f3f5fa;
+  --text-2: #b4c0d3;
+  --text-3: #8795ab;
+  --panel: rgba(18, 28, 46, 0.34);
+  --panel-2: rgba(255, 255, 255, 0.09);
+  --field: rgba(6, 12, 24, 0.32);
+  --border: rgba(255, 255, 255, 0.11);
+  --divider: rgba(255, 255, 255, 0.08);
+  --hover: rgba(255, 255, 255, 0.08);
+  --popover: rgba(24, 34, 52, 0.94);
+  --track: rgba(255, 255, 255, 0.14);
+  --chrome: rgba(6, 12, 24, 0.18);
+  --coral: #ff5a4a;
+  --coral-a: #ff3b4e;
+  --coral-b: #ff7a45;
+  --green: #34d27b;
+}
+[data-theme="light"] {
+  --text: #172033;
+  --text-2: #44536a;
+  --text-3: #647287;
+  --panel: rgba(255, 255, 255, 0.38);
+  --panel-2: rgba(255, 255, 255, 0.56);
+  --field: rgba(255, 255, 255, 0.48);
+  --border: rgba(20, 30, 50, 0.13);
+  --divider: rgba(20, 30, 50, 0.09);
+  --hover: rgba(20, 30, 50, 0.07);
+  --popover: rgba(248, 250, 253, 0.95);
+  --track: rgba(20, 30, 50, 0.13);
+  --chrome: rgba(255, 255, 255, 0.22);
+  --coral: #e8384a;
+  --green: #17a35a;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+body {
+  font-family: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+  cursor: default;
+}
+input,
+textarea {
+  user-select: text;
+  cursor: text;
+}
+button {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid rgba(255, 122, 69, 0.7);
+  outline-offset: 1px;
+}
+
+/* ---------- Translucent Backdrop over Windows DWM Acrylic Desktop ---------- */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--glass-alpha);
+  background:
+    radial-gradient(38% 46% at 6% 0%, rgba(138, 95, 76, 0.55), transparent 72%),
+    linear-gradient(158deg, #1e3454 0%, #2e3c52 42%, #344054 60%, #1e3454 100%);
+  transition: opacity 0.12s ease;
+}
+.backdrop::before {
+  content: "";
+  position: absolute;
+  left: 42%;
+  top: -30%;
+  width: 34%;
+  height: 135%;
+  transform: rotate(24deg);
+  background: radial-gradient(closest-side, rgba(160, 106, 82, 0.9), rgba(138, 95, 76, 0.5) 55%, transparent);
+  filter: blur(36px);
+}
+.backdrop::after {
+  content: "";
+  position: absolute;
+  left: 58%;
+  top: -10%;
+  width: 30%;
+  height: 50%;
+  background: radial-gradient(closest-side, rgba(165, 112, 86, 0.6), transparent);
+  filter: blur(30px);
+}
+[data-theme="light"] .backdrop {
+  background:
+    radial-gradient(38% 46% at 6% 0%, rgba(214, 160, 136, 0.45), transparent 72%),
+    linear-gradient(158deg, #d6e2f2 0%, #e2e6ee 50%, #d0ddee 100%);
+}
+[data-theme="light"] .backdrop::before {
+  background: radial-gradient(closest-side, rgba(226, 170, 145, 0.8), rgba(226, 170, 145, 0.35) 55%, transparent);
+}
+[data-theme="light"] .backdrop::after {
+  background: radial-gradient(closest-side, rgba(232, 180, 156, 0.55), transparent);
+}
+
+/* ---------- Building blocks ---------- */
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.field {
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.field:focus-within {
+  border-color: rgba(255, 122, 69, 0.45);
+}
+.btn-primary {
+  background: linear-gradient(90deg, var(--coral-a), var(--coral-b));
+  color: #fff;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(255, 59, 78, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: filter 0.15s, transform 0.05s;
+}
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+.btn-primary:active {
+  transform: translateY(1px);
+}
+.btn-primary:disabled {
+  filter: grayscale(0.6) brightness(0.8);
+  box-shadow: none;
+}
+.btn-ghost {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  transition: background 0.15s;
+}
+.btn-ghost:hover {
+  background: var(--panel-2);
+}
+.btn-ghost:active {
+  background: var(--hover);
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--text-2);
+  transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.chip {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+}
+.badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--coral-a), var(--coral-b));
+  transition: width 0.45s ease;
+}
+.fill.paused {
+  background: rgba(200, 208, 222, 0.55);
+}
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 6px 0 11px;
+  border-radius: 9px;
+  color: var(--text);
+  transition: background 0.15s;
+}
+.menu-item:hover {
+  background: var(--hover);
+}
+.menu-item.active {
+  color: #ff6a55;
+  background: linear-gradient(90deg, rgba(255, 59, 78, 0.24), rgba(255, 122, 69, 0.1));
+}
+.menu-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 9px 0 0 9px;
+  background: linear-gradient(180deg, var(--coral-a), var(--coral-b));
+}
+.popover {
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(22px);
+}
+.caption-glyph {
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  font-size: 10px;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+.toast {
+  animation: toast-in 0.18s ease-out;
+}
