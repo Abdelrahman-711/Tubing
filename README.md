@@ -14,7 +14,8 @@ Built with **Tauri v2**, **Rust**, and **React 19** — powered by bundled **yt-
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d27b?style=flat-square)](LICENSE)
 
-[**⬇ Download Installer (.msi)**](https://github.com/Abdelrahman-711/Tubing/releases/latest) ·
+[**⬇ Download MSI Installer (v0.1.0)**](https://github.com/Abdelrahman-711/Tubing/releases/download/v0.1.0/Tubing_0.1.0_x64_en-US.msi) ·
+[**All Releases**](https://github.com/Abdelrahman-711/Tubing/releases) ·
 [**Features**](#-features) ·
 [**Screenshots**](#-screenshots) ·
 [**Installation**](#-installation) ·
@@ -98,7 +99,7 @@ Customize Acrylic window translucency, concurrent worker slots, default formats,
 
 ### Option 1 — Prebuilt Windows Installer (Recommended)
 
-1. Go to the [**Releases**](https://github.com/Abdelrahman-711/Tubing/releases/latest) page and download **`Tubing_0.1.0_x64_en-US.msi`**.
+1. Download [**`Tubing_0.1.0_x64_en-US.msi`**](https://github.com/Abdelrahman-711/Tubing/releases/download/v0.1.0/Tubing_0.1.0_x64_en-US.msi) (`476 MB`) directly — or browse all assets on the [**Releases**](https://github.com/Abdelrahman-711/Tubing/releases/tag/v0.1.0) page.
 2. *(Optional)* Verify the installer SHA-256 checksum in PowerShell against the hash published in the release notes:
    ```powershell
    Get-FileHash -Algorithm SHA256 .\Tubing_0.1.0_x64_en-US.msi
