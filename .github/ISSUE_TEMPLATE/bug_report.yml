@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a download failure, UI glitch, or crash in Tubing
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report an issue! Please fill out the details below so we can reproduce and fix it quickly.
+  - type: input
+    id: version
+    attributes:
+      label: Tubing Version
+      description: Check the badge under Tubing in the top-left sidebar (or Preferences → Engine & Bundled Binaries).
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows Version
+      placeholder: "Windows 11 24H2 (x64)"
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Affected Module
+      options:
+        - Downloader / Link Analyzer
+        - Playlists & Channels
+        - Audio Extractor (MP3 / FLAC / M4A / WAV)
+        - Batch Download
+        - Completed History
+        - Video Converter (FFmpeg)
+        - Built-in Browser
+        - Preferences / Acrylic UI
+        - Installer (.msi)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Include sample public URLs (if applicable) and exact settings selected.
+      placeholder: |
+        1. Paste URL ...
+        2. Click Analyze Link ...
+        3. Select 4K UHD ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Describe what should have happened and paste any error banner message shown.
+    validations:
+      required: true

@@ -1,0 +1,93 @@
+name: Release Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach installer to (optional, e.g. v0.1.0)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build Windows x64 MSI
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Fetch & verify FFmpeg, FFprobe, and Deno
+        shell: pwsh
+        run: ./scripts/fetch-tools.ps1
+
+      - name: Fetch & verify official standalone yt-dlp.exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+          $outExe = "src-tauri/binaries/yt-dlp.exe"
+          $sums = "build/ytdlp-SHA2-256SUMS"
+          New-Item -ItemType Directory -Force -Path build, src-tauri/binaries | Out-Null
+          Invoke-WebRequest -Uri "$base/SHA2-256SUMS" -OutFile $sums
+          Invoke-WebRequest -Uri "$base/yt-dlp.exe" -OutFile $outExe
+          $line = Get-Content $sums | Where-Object { $_ -match '\syt-dlp\.exe$' } | Select-Object -First 1
+          if ($line) {
+            $expected = ($line -split '\s+')[0].Trim().ToLower()
+            $actual = (Get-FileHash -Algorithm SHA256 $outExe).Hash.ToLower()
+            if ($expected -ne $actual) {
+              throw "yt-dlp.exe SHA-256 mismatch! Expected $expected, got $actual"
+            }
+            Write-Host "Verified yt-dlp.exe SHA-256: $actual"
+          }
+          & $outExe --version
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri Windows MSI installer
+        run: npx tauri build --bundles msi
+
+      - name: Generate SHA-256 checksum file
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "MSI bundle not found" }
+          $hash = (Get-FileHash -Algorithm SHA256 $msi.FullName).Hash.ToLower()
+          "$hash  $($msi.Name)" | Set-Content -Path "$($msi.DirectoryName)/SHA256SUMS.txt" -Encoding utf8
+
+      - name: Upload MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tubing-Windows-x64-MSI
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/SHA256SUMS.txt
+
+      - name: Attach assets to GitHub Release (when tag is provided)
+        if: ${{ inputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          gh release upload "${{ inputs.tag }}" `
+            src-tauri/target/release/bundle/msi/*.msi `
+            src-tauri/target/release/bundle/msi/SHA256SUMS.txt `
+            --clobber

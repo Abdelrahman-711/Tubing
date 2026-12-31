@@ -1,0 +1,20 @@
+name: Feature Request
+description: Suggest an enhancement, format preset, or workflow improvement for Tubing
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: What problem does this solve or what capability would you like to see in Tubing?
+      placeholder: "Add an Opus 160 kbps option to Audio Extractor..."
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Proposed UX / Behavior
+      description: Describe how it should fit into Tubing's interface or preferences.
+    validations:
+      required: false
