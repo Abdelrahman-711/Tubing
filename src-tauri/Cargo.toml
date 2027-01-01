@@ -1,6 +1,6 @@
 [package]
 name = "tubing"
-version = "0.1.0"
+version = "0.1.1"
 description = "Tubing - Windows desktop GUI for yt-dlp"
 authors = ["Tubing"]
 edition = "2024"

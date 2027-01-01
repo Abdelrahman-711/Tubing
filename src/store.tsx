@@ -160,6 +160,7 @@ export interface AnalysisResult {
   hasEnSubs: boolean;
   hasAnySubs: boolean;
   enSubLangs?: string | null;
+  allSubLangs?: string | null;
   uploadDate?: string | null;
   entries: PlaylistEntryItem[];
 }
@@ -528,9 +529,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ? SUB_OPTIONS[2].label
         : res.hasEnSubs
           ? SUB_OPTIONS[0].label
-          : res.hasAnySubs
-            ? SUB_OPTIONS[1].label
-            : SUB_OPTIONS[2].label;
+          : SUB_OPTIONS[2].label;
       d({
         type: "set",
         patch: {
@@ -642,7 +641,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               audioFormat: "mp3",
               audioKbps: audioMeta.kbps,
               subsMode: subMeta.mode,
-              subLangs: entry.enSubLangs ?? a.enSubLangs ?? null,
+              subLangs:
+                subMeta.mode === "embed_all"
+                  ? (a.allSubLangs ?? null)
+                  : (entry.enSubLangs ?? a.enSubLangs ?? null),
               includeThumbnails: s.thumbnails,
               keepUploadDate: s.keepDate,
               entirePlaylist: false,
@@ -687,7 +689,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             audioFormat: "mp3",
             audioKbps: audioMeta.kbps,
             subsMode: subMeta.mode,
-            subLangs: a.enSubLangs ?? null,
+            subLangs:
+              subMeta.mode === "embed_all"
+                ? (a.allSubLangs ?? null)
+                : (a.enSubLangs ?? null),
             includeThumbnails: s.thumbnails,
             keepUploadDate: s.keepDate,
             entirePlaylist: false,

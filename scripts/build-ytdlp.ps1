@@ -28,9 +28,9 @@ if (-not (Test-Path $PyExe)) {
 
 Push-Location $SrcCopy
 try {
-    Write-Host "Running official README build steps..."
+    Write-Host "Running official README build steps (including curl-cffi TLS impersonation)..."
     & $PyExe -m pip install --upgrade pip
-    & $PyExe devscripts/install_deps.py --include-group pyinstaller
+    & $PyExe devscripts/install_deps.py --include pyinstaller --include curl-cffi
     & $PyExe devscripts/make_lazy_extractors.py
     & $PyExe -m bundle.pyinstaller
 

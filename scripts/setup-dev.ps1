@@ -13,9 +13,9 @@ if (-not (Test-Path $PyExe)) {
     py -3.14 -m venv $VenvDir
 }
 
-Write-Host "Installing yt-dlp in editable mode with [default] dependencies..."
+Write-Host "Installing yt-dlp in editable mode with [default,curl-cffi] dependencies..."
 & $PyExe -m pip install --upgrade pip
-& $PyExe -m pip install -e "${RepoDir}[default]"
+& $PyExe -m pip install -e "${RepoDir}[default,curl-cffi]"
 
 Write-Host "Verifying yt-dlp invocation..."
 & $PyExe -m yt_dlp --version

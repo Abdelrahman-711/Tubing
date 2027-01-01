@@ -225,6 +225,7 @@ async fn run_single_conversion(
 
     let mut cmd = Command::new(&ffmpeg);
     cmd.creation_flags(CREATE_NO_WINDOW)
+        .current_dir(&out_dir)
         .arg("-y")
         .arg("-hide_banner")
         .arg("-loglevel")

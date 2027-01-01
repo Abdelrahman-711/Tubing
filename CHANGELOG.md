@@ -5,6 +5,14 @@ All notable changes to **Tubing** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2027-01-01
+
+### Fixed
+- **Fresh Windows 10/11 MP4 Codec Compatibility:** Excluded `AV1` (`av01`) video and `Opus`-in-MP4 audio when muxing `.mp4` downloads, preferring `H.264` (`avc1`) + `AAC` (`mp4a`) over direct HTTPS (and inbox-decodable `VP9` + `AAC` for `1440p`/`2160p` 4K). Fixes `.mp4` files appearing as corrupted/unplayable (`0xC00D5212`) in Windows Media Player on fresh Windows PCs without Microsoft Store codec packs.
+- **Subtitle `HTTP Error 429` Download Abort:** Filtered out YouTube's ~150 `tlang=` machine-translated `automatic_captions` entries during link analysis, prevented non-English videos from auto-selecting `All Languages` auto-caption blasts, and added an automatic retry-without-subtitles fallback if `timedtext` rate-limits caption fetching.
+- **Bundled `curl_cffi` TLS Browser Impersonation:** Packaged `curl_cffi` inside standalone `yt-dlp.exe` (`scripts/build-ytdlp.ps1`) so extractors requiring Chrome/Safari TLS impersonation succeed on fresh machines.
+- **Safe Subprocess Working Directories:** Explicitly set writable working directories (`%TEMP%` / output directory) on spawned `yt-dlp` and `ffmpeg` child processes when installed under read-only `C:\Program Files\Tubing`.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added

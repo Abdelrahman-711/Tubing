@@ -101,6 +101,7 @@ impl EnginePaths {
     pub fn base_command(&self) -> Command {
         let mut cmd = Command::new(&self.program);
         cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.current_dir(std::env::temp_dir());
         cmd.env("PYTHONUTF8", "1");
         cmd.env("PYTHONIOENCODING", "utf-8");
         for a in &self.prefix_args {
@@ -243,6 +244,7 @@ pub struct AnalysisResult {
     pub has_en_subs: bool,
     pub has_any_subs: bool,
     pub en_sub_langs: Option<String>,
+    pub all_sub_langs: Option<String>,
     pub upload_date: Option<String>,
     pub entries: Vec<PlaylistEntryItem>,
 }
@@ -504,6 +506,7 @@ pub async fn analyze_url(
     let mut any_en_subs = false;
     let mut any_subs = false;
     let mut combined_en_langs: Option<String> = None;
+    let mut combined_all_langs: Option<String> = None;
 
     for (_, meta) in inspected_map.values() {
         if meta.has_en_subs {
@@ -514,6 +517,9 @@ pub async fn analyze_url(
         }
         if meta.has_any_subs {
             any_subs = true;
+            if combined_all_langs.is_none() {
+                combined_all_langs = meta.all_sub_langs.clone();
+            }
         }
         for opt in &meta.options {
             let entry = height_fps.entry(opt.height).or_insert(opt.fps);
@@ -640,6 +646,7 @@ pub async fn analyze_url(
         has_en_subs: any_en_subs,
         has_any_subs: any_subs,
         en_sub_langs: combined_en_langs,
+        all_sub_langs: combined_all_langs,
         upload_date: primary_entry.upload_date.clone(),
         entries: playlist_entries,
     })
@@ -734,6 +741,7 @@ struct ParsedSingleMeta {
     has_en_subs: bool,
     has_any_subs: bool,
     en_sub_langs: Option<String>,
+    all_sub_langs: Option<String>,
     options: Vec<VideoFormatOption>,
     audio_est_bytes: u64,
 }
@@ -747,7 +755,7 @@ fn parse_single_meta(fallback_url: &str, v: &Value) -> ParsedSingleMeta {
     let duration_sec = v.get("duration").and_then(val_u64).unwrap_or(0);
     let thumbnail = pick_thumbnail(v);
     let upload_date = str_field(v, &["upload_date"]);
-    let (has_en_subs, has_any_subs, en_sub_langs) = inspect_subtitles(v);
+    let (has_en_subs, has_any_subs, en_sub_langs, all_sub_langs) = inspect_subtitles(v);
     let (options, audio_est_bytes) = extract_available_formats(v, duration_sec);
 
     ParsedSingleMeta {
@@ -761,6 +769,7 @@ fn parse_single_meta(fallback_url: &str, v: &Value) -> ParsedSingleMeta {
         has_en_subs,
         has_any_subs,
         en_sub_langs,
+        all_sub_langs,
         options,
         audio_est_bytes,
     }
@@ -812,6 +821,7 @@ fn build_single_video_analysis(url: &str, v: &Value) -> Result<AnalysisResult, S
         has_en_subs: m.has_en_subs,
         has_any_subs: m.has_any_subs,
         en_sub_langs: m.en_sub_langs,
+        all_sub_langs: m.all_sub_langs,
         upload_date: m.upload_date,
         entries: vec![entry],
     })
@@ -989,41 +999,75 @@ fn approx_bitrate_for_height(h: u32) -> u64 {
     }
 }
 
-fn inspect_subtitles(v: &Value) -> (bool, bool, Option<String>) {
+fn is_machine_translated_track(track_val: &Value) -> bool {
+    if let Some(arr) = track_val.as_array() {
+        if !arr.is_empty() {
+            return arr.iter().any(|item| {
+                item.get("url")
+                    .and_then(|u| u.as_str())
+                    .map(|u| u.contains("tlang="))
+                    .unwrap_or(false)
+            });
+        }
+    }
+    false
+}
+
+fn inspect_subtitles(v: &Value) -> (bool, bool, Option<String>, Option<String>) {
     let manual_keys: Vec<String> = v
         .get("subtitles")
         .and_then(|o| o.as_object())
         .map(|m| m.keys().filter(|k| *k != "live_chat").cloned().collect())
         .unwrap_or_default();
 
+    // Ignore YouTube's ~150 `tlang=` machine-translated auto-caption entries, which are not
+    // genuine subtitles for the video and frequently trigger HTTP 429 rate-limit errors.
     let auto_keys: Vec<String> = v
         .get("automatic_captions")
         .and_then(|o| o.as_object())
-        .map(|m| m.keys().filter(|k| *k != "live_chat").cloned().collect())
+        .map(|m| {
+            m.iter()
+                .filter(|(k, val)| *k != "live_chat" && !is_machine_translated_track(val))
+                .map(|(k, _)| k.clone())
+                .collect()
+        })
         .unwrap_or_default();
 
     let has_any = !manual_keys.is_empty() || !auto_keys.is_empty();
-    let is_en = |k: &str| k == "en" || k.starts_with("en-") || k.starts_with("en_");
-    let preferred = ["en", "en-orig", "en-US", "en-GB", "en-CA", "en-AU"];
+    let mut all_real: Vec<String> = manual_keys.clone();
+    for k in &auto_keys {
+        if !all_real.iter().any(|m| m.eq_ignore_ascii_case(k)) {
+            all_real.push(k.clone());
+        }
+    }
+    let all_langs = if all_real.is_empty() {
+        None
+    } else {
+        Some(all_real.join(","))
+    };
 
-    for p in preferred {
+    let is_en = |k: &str| k == "en" || k.starts_with("en-") || k.starts_with("en_");
+    let preferred_manual = ["en", "en-orig", "en-US", "en-GB", "en-CA", "en-AU"];
+    let preferred_auto = ["en-orig", "en", "en-US", "en-GB", "en-CA", "en-AU"];
+
+    for p in preferred_manual {
         if let Some(exact) = manual_keys.iter().find(|k| k.eq_ignore_ascii_case(p)) {
-            return (true, has_any, Some(exact.clone()));
+            return (true, has_any, Some(exact.clone()), all_langs);
         }
     }
     if let Some(custom_en) = manual_keys.iter().find(|k| is_en(k)) {
-        return (true, has_any, Some(custom_en.clone()));
+        return (true, has_any, Some(custom_en.clone()), all_langs);
     }
-    for p in preferred {
+    for p in preferred_auto {
         if let Some(exact) = auto_keys.iter().find(|k| k.eq_ignore_ascii_case(p)) {
-            return (true, has_any, Some(exact.clone()));
+            return (true, has_any, Some(exact.clone()), all_langs);
         }
     }
     if let Some(auto_en) = auto_keys.iter().find(|k| is_en(k)) {
-        return (true, has_any, Some(auto_en.clone()));
+        return (true, has_any, Some(auto_en.clone()), all_langs);
     }
 
-    (false, has_any, None)
+    (false, has_any, None, all_langs)
 }
 
 pub fn pick_thumbnail(v: &Value) -> Option<String> {
@@ -1605,6 +1649,7 @@ pub struct StartDownloadRequest {
 }
 
 async fn run_download_worker(core: Arc<AppCore>, app: AppHandle, task_id: String) {
+    let mut skip_subs_fallback = false;
     loop {
         let task_snapshot = {
             let st = core.persisted.lock().unwrap();
@@ -1650,7 +1695,14 @@ async fn run_download_worker(core: Arc<AppCore>, app: AppHandle, task_id: String
         }
 
         let eff_limit = core.effective_limit_for(&task_id);
-        let mut cmd = build_download_command(&core.paths, &task_snapshot, &target_dir, &temp_dir, eff_limit);
+        let mut cmd = build_download_command(
+            &core.paths,
+            &task_snapshot,
+            &target_dir,
+            &temp_dir,
+            eff_limit,
+            skip_subs_fallback,
+        );
         cmd.stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -1693,6 +1745,7 @@ async fn run_download_worker(core: Arc<AppCore>, app: AppHandle, task_id: String
         let mut final_filepath: Option<String> = None;
         let mut printed_upload_date: Option<String> = None;
         let mut last_error_line: Option<String> = None;
+        let mut last_diag_line: Option<String> = None;
         let initial_progress = task_snapshot.progress;
 
         while let Some(raw_line) = rx.recv().await {
@@ -1801,6 +1854,8 @@ async fn run_download_worker(core: Arc<AppCore>, app: AppHandle, task_id: String
                 }
             } else if let Some(err) = line.strip_prefix("ERROR:") {
                 last_error_line = Some(err.trim().to_string());
+            } else if !line.starts_with("WARNING:") && !line.starts_with("[") {
+                last_diag_line = Some(line.to_string());
             }
         }
 
@@ -1902,7 +1957,26 @@ async fn run_download_worker(core: Arc<AppCore>, app: AppHandle, task_id: String
             core.emit_downloads(&app);
         } else {
             let err_msg = last_error_line
+                .or(last_diag_line)
                 .unwrap_or_else(|| "Download failed. Check your connection and retry.".into());
+
+            // If subtitle fetching failed (e.g. YouTube HTTP 429 on timedtext captions),
+            // automatically retry immediately without subtitles so the video still downloads cleanly.
+            let is_sub_err = err_msg.to_ascii_lowercase().contains("subtitles")
+                || err_msg.to_ascii_lowercase().contains("timedtext");
+            if !skip_subs_fallback && task_snapshot.options.subs_mode != "none" && is_sub_err {
+                if let Ok(entries) = std::fs::read_dir(to_long_path(&temp_dir)) {
+                    for entry in entries.flatten() {
+                        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                        if name.ends_with(".vtt") || name.ends_with(".srt") {
+                            let _ = std::fs::remove_file(entry.path());
+                        }
+                    }
+                }
+                skip_subs_fallback = true;
+                continue;
+            }
+
             mark_task_error(&core, &app, &task_id, err_msg);
         }
 
@@ -1944,8 +2018,12 @@ fn build_download_command(
     target_dir: &Path,
     temp_dir: &Path,
     effective_limit: Option<u64>,
+    skip_subs: bool,
 ) -> Command {
     let mut cmd = paths.base_command();
+    if target_dir.exists() {
+        cmd.current_dir(target_dir);
+    }
     cmd.arg("--windows-filenames")
         .arg("--continue")
         .arg("--part")
@@ -1979,26 +2057,39 @@ fn build_download_command(
             .arg("--audio-quality")
             .arg(format!("{}K", task.options.audio_kbps));
     } else {
+        // Fresh Windows 10/11 installs ship inbox H.264 (`msmpeg2vdec.dll`), VP9 (`MSVP9DEC.dll`),
+        // and AAC (`msauddecft.dll`) decoders in System32, but do NOT ship an AV1 (`av01`) decoder
+        // without the optional Microsoft Store AV1 extension, and standard MP4 players expect AAC
+        // (`mp4a`) rather than Opus audio inside `.mp4` containers.
         if let Some(h) = task.options.height.filter(|&h| h > 0) {
-            cmd.arg("-f")
-                .arg(format!("bv*[height<={h}]+ba/b[height<={h}]"));
+            cmd.arg("-f").arg(format!(
+                "bv*[height<={h}][vcodec!^=av01]+ba[acodec^=mp4a]/bv*[height<={h}][vcodec!^=av01]+ba[acodec^=aac]/bv*[height<={h}][vcodec!^=av01]+ba/bv*[height<={h}]+ba[acodec^=mp4a]/bv*[height<={h}]+ba/b[height<={h}]/b"
+            ));
         } else {
-            cmd.arg("-f").arg("bv*+ba/b");
+            cmd.arg("-f").arg(
+                "bv*[vcodec!^=av01]+ba[acodec^=mp4a]/bv*[vcodec!^=av01]+ba[acodec^=aac]/bv*[vcodec!^=av01]+ba/bv*+ba[acodec^=mp4a]/bv*+ba/b",
+            );
         }
-        cmd.arg("--merge-output-format")
+        cmd.arg("-S")
+            .arg("res,fps,vcodec:h264,acodec:aac,proto:https")
+            .arg("--merge-output-format")
             .arg("mp4")
             .arg("--remux-video")
             .arg("mp4");
 
-        if task.options.subs_mode != "none" {
+        if !skip_subs && task.options.subs_mode != "none" {
             let langs = if task.options.subs_mode == "embed_all" {
-                "all,-live_chat".to_string()
+                task.options
+                    .sub_langs
+                    .clone()
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or_else(|| ".*-orig,en-US,en-GB".to_string())
             } else {
                 task.options
                     .sub_langs
                     .clone()
                     .filter(|s| !s.trim().is_empty())
-                    .unwrap_or_else(|| "en,en-orig,en-US,en-GB,en-CA,en-AU".to_string())
+                    .unwrap_or_else(|| "en-orig,en-US,en-GB".to_string())
             };
             cmd.arg("--write-subs")
                 .arg("--write-auto-subs")
